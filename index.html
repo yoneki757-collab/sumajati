@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Valentine Surprise Fix</title>
+    <link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@700&family=Great+Vibes&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-dark-red: #4a0404;
+            --envelope-pink: #ff85a2;
+            --envelope-dark: #ef6281;
+            --pattern-color: rgba(255, 255, 255, 0.35);
+        }
+
+        body {
+            background-color: var(--bg-dark-red);
+            display: flex; flex-direction: column;
+            justify-content: center; align-items: center;
+            height: 100vh; margin: 0; overflow: hidden;
+            transition: background-color 1s ease;
+        }
+
+        body.party-mode { background-color: #ffffff; }
+
+        /* Confetti & Flowers Background */
+        #confetti-canvas { position: fixed; top: 0; left: 0; z-index: 200; pointer-events: none; }
+        .flower-bg { position: absolute; width: 100%; height: 100%; pointer-events: none; z-index: 1; }
+        .bloom-flower {
+            position: absolute; transform: scale(0); opacity: 0;
+            transition: transform 1s cubic-bezier(0.17, 0.89, 0.32, 1.49), opacity 0.8s;
+        }
+        .party-mode .bloom-flower { transform: scale(1); opacity: 0.7; }
+
+        /* Main Container */
+        .envelope-wrapper {
+            position: relative; width: 320px; height: 220px;
+            perspective: 1000px; z-index: 10;
+        }
+
+        /* Badan Amplop */
+        .envelope-base {
+            position: absolute; width: 100%; height: 100%;
+            background-color: var(--envelope-pink);
+            border-bottom-left-radius: 10px; border-bottom-right-radius: 10px;
+            box-shadow: 0 15px 35px rgba(0,0,0,0.3);
+            z-index: 2; overflow: hidden;
+        }
+
+        /* Garis Putih (Hanya di dalam amplop agar tidak menutupi surat di luar) */
+        .envelope-base::after {
+            content: ""; position: absolute; inset: 0;
+            background-image: repeating-linear-gradient(45deg, transparent, transparent 15px, var(--pattern-color) 15px, var(--pattern-color) 17px);
+        }
+
+        /* Lipatan Segitiga Depan */
+        .envelope-front {
+            position: absolute; width: 0; height: 0;
+            border-top: 110px solid transparent;
+            border-right: 160px solid #ffb1c1;
+            border-bottom: 110px solid #ffb1c1;
+            border-left: 160px solid #ff9db3;
+            z-index: 4; bottom: 0;
+            border-bottom-left-radius: 10px; border-bottom-right-radius: 10px;
+        }
+
+        /* Penutup (Flap) */
+        .flap {
+            position: absolute; top: 0; left: 0; width: 0; height: 0;
+            border-left: 160px solid transparent; border-right: 160px solid transparent;
+            border-top: 120px solid var(--envelope-dark);
+            transform-origin: top; z-index: 6;
+            transition: transform 0.8s cubic-bezier(0.68, -0.55, 0.27, 1.55);
+        }
+
+        /* Surat */
+        .letter {
+            position: absolute; bottom: 5px; left: 50%;
+            transform: translate(-50%, 0);
+            width: 90%; height: 180px;
+            background: white; border-radius: 5px; padding: 20px;
+            box-sizing: border-box; text-align: center;
+            z-index: 3; box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+            transition: transform 0.8s ease, z-index 0.7s;
+        }
+
+        /* Beruang */
+        .bear-stamp {
+            position: absolute; top: 110px; left: 50%; transform: translate(-50%, -50%);
+            width: 85px; z-index: 10;
+            transition: all 0.8s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+        .mouth-happy { display: none; }
+
+        /* --- LOGIKA ANIMASI --- */
+        .open .flap { transform: rotateX(180deg); z-index: 1; }
+        .open .letter { transform: translate(-50%, -180px); z-index: 100; transition-delay: 0.4s; }
+        .open .bear-stamp { transform: translate(-50%, 100px) scale(0.6); z-index: 5; }
+        .open .mouth-happy { display: block; }
+        .open .mouth-sad { display: none; }
+
+        /* Tutup Nyambung */
+        .envelope-wrapper:not(.open) .letter { transition-delay: 0s; }
+        .envelope-wrapper:not(.open) .bear-stamp { transition-delay: 0.3s; }
+        .envelope-wrapper:not(.open) .flap { transition-delay: 0.6s; }
+
+        .controls { margin-top: 200px; display: flex; gap: 15px; z-index: 150; }
+        button {
+            padding: 12px 25px; border: none; border-radius: 25px;
+            background-color: var(--envelope-dark); color: white;
+            font-weight: bold; cursor: pointer;
+        }
+    </style>
+</head>
+<body id="body">
+
+    <canvas id="confetti-canvas"></canvas>
+    <div class="flower-bg" id="flowerContainer"></div>
+
+    <div class="envelope-wrapper" id="mainContainer">
+        <div class="flap"></div>
+        <div class="envelope-base"></div>
+        <div class="envelope-front"></div>
+
+        <div class="bear-stamp">
+            <svg viewBox="0 0 100 100">
+                <circle cx="30" cy="35" r="12" fill="#704214"/><circle cx="70" cy="35" r="12" fill="#704214"/>
+                <circle cx="50" cy="60" r="38" fill="#8B4513"/><circle cx="50" cy="70" r="18" fill="#DEB887"/>
+                <circle cx="40" cy="55" r="5" fill="#000"/><circle cx="60" cy="55" r="5" fill="#000"/>
+                <ellipse cx="50" cy="66" rx="6" ry="4" fill="#000"/>
+                <path class="mouth-sad" d="M42 78 Q50 72 58 78" stroke="#000" stroke-width="2" fill="none" stroke-linecap="round" />
+                <path class="mouth-happy" d="M42 74 Q50 82 58 74" stroke="#000" stroke-width="2" fill="none" stroke-linecap="round" />
+            </svg>
+        </div>
+
+        <div class="letter">
+            <h2 style="font-family: 'Great Vibes'; color: #ef6281; margin: 0;">Happy Valentine!</h2>
+            <p style="font-family: 'Dancing Script'; font-size: 1.1rem; color: #444;">
+               hai ni ketut dewindi sumajati happy valentine day yaaa!! tetap semangat.🌼💐🌺🌸
+            </p>
+            <div style="font-size: 1.5rem;">🌺🌷💐🎉</div>
+        </div>
+    </div>
+
+    <div class="controls">
+        <button onclick="toggle(true)">Buka Surat</button>
+        <button onclick="toggle(false)">Tutup Surat</button>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('confetti-canvas');
+        const ctx = canvas.getContext('2d');
+        let particles = [];
+
+        function initConfetti() {
+            canvas.width = window.innerWidth; canvas.height = window.innerHeight;
+            particles = [];
+            for (let i = 0; i < 60; i++) {
+                particles.push({
+                    x: window.innerWidth / 2, y: window.innerHeight / 2,
+                    size: Math.random() * 8 + 4, color: `hsl(${Math.random() * 360}, 70%, 60%)`,
+                    velX: (Math.random() - 0.5) * 15, velY: (Math.random() - 0.5) * 15 - 5, opacity: 1
+                });
+            }
+            animate();
+        }
+
+        function animate() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            particles.forEach((p, i) => {
+                p.x += p.velX; p.y += p.velY; p.velY += 0.2; p.opacity -= 0.015;
+                ctx.globalAlpha = p.opacity; ctx.fillStyle = p.color;
+                ctx.fillRect(p.x, p.y, p.size, p.size);
+                if (p.opacity <= 0) particles.splice(i, 1);
+            });
+            if (particles.length > 0) requestAnimationFrame(animate);
+        }
+
+        function spawnFlowers() {
+            const container = document.getElementById('flowerContainer');
+            container.innerHTML = '';
+            const colors = ['#ffb7c5', '#f8bbd0', '#e1bee7', '#fff176'];
+            for (let i = 0; i < 12; i++) {
+                const f = document.createElement('div');
+                f.className = 'bloom-flower';
+                f.style.width = f.style.height = (Math.random() * 50 + 50) + 'px';
+                f.style.left = Math.random() * 90 + '%'; f.style.top = Math.random() * 85 + '%';
+                f.innerHTML = `<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="15" fill="#fff176"/><circle cx="50" cy="25" r="20" fill="${colors[Math.floor(Math.random()*4)]}"/><circle cx="50" cy="75" r="20" fill="${colors[Math.floor(Math.random()*4)]}"/><circle cx="25" cy="50" r="20" fill="${colors[Math.floor(Math.random()*4)]}"/><circle cx="75" cy="50" r="20" fill="${colors[Math.floor(Math.random()*4)]}"/></svg>`;
+                f.style.transitionDelay = (Math.random() * 0.4) + 's';
+                container.appendChild(f);
+            }
+        }
+
+        function toggle(isOpen) {
+            const c = document.getElementById('mainContainer');
+            const b = document.getElementById('body');
+            if(isOpen) {
+                c.classList.add('open'); b.classList.add('party-mode');
+                initConfetti(); spawnFlowers();
+            } else {
+                c.classList.remove('open'); b.classList.remove('party-mode');
+            }
+        }
+    </script>
+</body>
+</html>
